@@ -5,6 +5,7 @@
 create table if not exists public.expenses (
   id uuid primary key default gen_random_uuid(),
   amount numeric(12,2) not null check (amount > 0),
+  type text not null default 'expense' check (type in ('expense','income')),
   spent_on date not null default current_date,
   category text not null,
   note text,
@@ -12,6 +13,12 @@ create table if not exists public.expenses (
   user_id uuid references auth.users(id),
   created_at timestamptz not null default now()
 );
+
+-- Dla baz utworzonych przed dodaniem wpływów: ponowne uruchomienie
+-- tego pliku działa też jako migracja (istniejące wpisy = wydatki).
+alter table public.expenses
+  add column if not exists type text not null default 'expense'
+  check (type in ('expense','income'));
 
 alter table public.expenses enable row level security;
 
