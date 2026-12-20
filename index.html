@@ -18,21 +18,21 @@ button:hover{background:var(--accent2)}button.ghost{background:transparent;borde
 button.del{background:transparent;color:var(--danger);width:auto;padding:4px 8px;margin:0;font-size:14px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .total{font-size:34px;font-weight:700}.muted{color:var(--muted);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:10px 6px;border-bottom:1px solid var(--border);text-align:left}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}td{overflow-wrap:anywhere}td,th{padding:10px 6px;border-bottom:1px solid var(--border);text-align:left}
 td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{height:8px;background:#0e1422;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent2)}
 .cat{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
 .cat .v{text-align:right;font-variant-numeric:tabular-nums}
 .msg{padding:12px;border-radius:10px;background:#0e1422;border:1px solid var(--border);margin-top:12px;font-size:14px;display:none}
 .hidden{display:none}
-.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .summary .box{background:#0e1422;border:1px solid var(--border);border-radius:12px;padding:12px}
-.summary .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.summary .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .income{color:var(--accent2)}.expense{color:#fda4af}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
 .seg button{margin:0;background:#0e1422;border:1px solid var(--border);color:var(--muted)}
 .seg button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-@media(max-width:560px){.row{grid-template-columns:1fr}.cat{grid-template-columns:100px 1fr 80px}}
+@media(max-width:560px){.row{grid-template-columns:1fr}.cat{grid-template-columns:100px 1fr 80px}.summary .v{font-size:14px}.summary .box{padding:10px 8px}.total{font-size:30px}input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}}
 </style>
 </head>
 <body>
@@ -180,7 +180,7 @@ function render(){
   $('list').innerHTML = rows.map(e => `<tr>
     <td>${e.spent_on.split('-').reverse().join('.')}</td>
     <td>${esc(e.category)}${e.note ? ' · ' + esc(e.note) : ''}</td>
-    <td>${esc(e.paid_by||'')}</td>
+    <td>${esc((e.paid_by||'').split('@')[0])}</td>
     <td class="amt ${e.type === 'income' ? 'income' : 'expense'}">${e.type === 'income' ? '+' : '−'}${fmt(e.amount)}</td>
     <td><button class="del" data-id="${e.id}" title="Usuń">✕</button></td></tr>`).join('');
   document.querySelectorAll('.del').forEach(b => b.onclick = async () => {
