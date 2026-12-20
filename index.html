@@ -25,6 +25,13 @@ td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .cat .v{text-align:right;font-variant-numeric:tabular-nums}
 .msg{padding:12px;border-radius:10px;background:#0e1422;border:1px solid var(--border);margin-top:12px;font-size:14px;display:none}
 .hidden{display:none}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.summary .box{background:#0e1422;border:1px solid var(--border);border-radius:12px;padding:12px}
+.summary .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.income{color:var(--accent2)}.expense{color:#fda4af}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.seg button{margin:0;background:#0e1422;border:1px solid var(--border);color:var(--muted)}
+.seg button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 @media(max-width:560px){.row{grid-template-columns:1fr}.cat{grid-template-columns:100px 1fr 80px}}
 </style>
 </head>
@@ -48,15 +55,25 @@ td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:now
         <div>
           <div class="muted" id="monthLabel">Ten miesiąc</div>
           <div class="total" id="monthTotal">0,00 zł</div>
+          <div class="muted">saldo miesiąca (wpływy − wydatki)</div>
           <div class="muted" id="whoLabel"></div>
         </div>
         <button class="ghost" id="logoutBtn">Wyloguj</button>
+      </div>
+      <div class="summary">
+        <div class="box"><div class="muted">Wpływy</div><div class="v income" id="sumIncome">0,00 zł</div></div>
+        <div class="box"><div class="muted">Wydatki</div><div class="v expense" id="sumExpense">0,00 zł</div></div>
+        <div class="box"><div class="muted">Saldo</div><div class="v" id="sumBalance">0,00 zł</div></div>
       </div>
       <div id="cats" style="margin-top:14px"></div>
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0">Dodaj wydatek</h2>
+      <h2 style="margin-top:0">Dodaj wpis</h2>
+      <div class="seg">
+        <button type="button" id="typeExpense" class="active">Wydatek</button>
+        <button type="button" id="typeIncome">Wpływ</button>
+      </div>
       <div class="row">
         <div><label for="amount">Kwota (zł)</label><input id="amount" inputmode="decimal" placeholder="np. 84,50"></div>
         <div><label for="date">Data</label><input id="date" type="date"></div>
@@ -75,11 +92,11 @@ td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:now
     </div>
 
     <div class="card">
-      <div class="top"><h2 style="margin:0">Ostatnie wydatki</h2>
+      <div class="top"><h2 style="margin:0">Wpisy w miesiącu</h2>
       <select id="monthFilter" style="width:auto"></select></div>
       <table><thead><tr><th>Data</th><th>Kategoria / opis</th><th>Kto</th><th class="amt">Kwota</th><th></th></tr></thead>
       <tbody id="list"></tbody></table>
-      <p class="muted" id="emptyMsg">Brak wydatków w tym miesiącu.</p>
+      <p class="muted" id="emptyMsg">Brak wpisów w tym miesiącu.</p>
     </div>
   </section>
 </div>
@@ -95,7 +112,18 @@ const pad = n => String(n).padStart(2,'0');
 // 1. dzień miesiąca do miesiąca poprzedniego.
 const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const localMonth = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
-let me = null, expenses = [];
+let me = null, expenses = [], entryType = 'expense';
+const CATS = {
+  expense: ['Spożywcze','Dom i rachunki','Transport i paliwo','Dziecko','Pies','Zdrowie','Rozrywka','Ubrania','Zakupy online','Inne'],
+  income: ['Wynagrodzenie','Działalność / faktury','Świadczenia','Zwrot / sprzedaż','Inne wpływy']
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setType(t){
+  entryType = t;
+  $('typeExpense').classList.toggle('active', t === 'expense');
+  $('typeIncome').classList.toggle('active', t === 'income');
+  $('category').innerHTML = CATS[t].map(c => `<option>${c}</option>`).join('');
+}
 
 function showMsg(el, text){ el.textContent = text; el.style.display = 'block'; }
 
@@ -132,25 +160,31 @@ async function load(){
 function render(){
   const month = $('monthFilter').value || localMonth();
   const rows = expenses.filter(e => e.spent_on.startsWith(month));
-  const total = rows.reduce((s,e)=>s+Number(e.amount),0);
-  $('monthTotal').textContent = fmt(total);
+  const sumIncome = rows.filter(e => e.type === 'income').reduce((s,e)=>s+Number(e.amount),0);
+  const sumExpense = rows.filter(e => e.type !== 'income').reduce((s,e)=>s+Number(e.amount),0);
+  const balance = sumIncome - sumExpense;
+  $('monthTotal').textContent = fmt(balance);
+  $('monthTotal').className = 'total ' + (balance >= 0 ? 'income' : 'expense');
+  $('sumIncome').textContent = fmt(sumIncome);
+  $('sumExpense').textContent = fmt(sumExpense);
+  $('sumBalance').textContent = fmt(balance);
   $('monthLabel').textContent = new Date(month+'-02').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
 
   const byCat = {};
-  rows.forEach(e => byCat[e.category] = (byCat[e.category]||0) + Number(e.amount));
+  rows.filter(e => e.type !== 'income').forEach(e => byCat[e.category] = (byCat[e.category]||0) + Number(e.amount));
   const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
   $('cats').innerHTML = cats.map(([c,v]) =>
-    `<div class="cat"><span>${c}</span><div class="bar"><i style="width:${total?Math.round(v/total*100):0}%"></i></div><span class="v">${fmt(v)}</span></div>`).join('');
+    `<div class="cat"><span>${esc(c)}</span><div class="bar"><i style="width:${sumExpense?Math.round(v/sumExpense*100):0}%"></i></div><span class="v">${fmt(v)}</span></div>`).join('');
 
   $('emptyMsg').style.display = rows.length ? 'none' : 'block';
   $('list').innerHTML = rows.map(e => `<tr>
     <td>${e.spent_on.split('-').reverse().join('.')}</td>
-    <td>${e.category}${e.note ? ' · ' + e.note.replace(/</g,'&lt;') : ''}</td>
-    <td>${(e.paid_by||'').replace(/</g,'&lt;')}</td>
-    <td class="amt">${fmt(e.amount)}</td>
+    <td>${esc(e.category)}${e.note ? ' · ' + esc(e.note) : ''}</td>
+    <td>${esc(e.paid_by||'')}</td>
+    <td class="amt ${e.type === 'income' ? 'income' : 'expense'}">${e.type === 'income' ? '+' : '−'}${fmt(e.amount)}</td>
     <td><button class="del" data-id="${e.id}" title="Usuń">✕</button></td></tr>`).join('');
   document.querySelectorAll('.del').forEach(b => b.onclick = async () => {
-    if(!confirm('Usunąć ten wydatek?')) return;
+    if(!confirm('Usunąć ten wpis?')) return;
     const { error } = await sb.from('expenses').delete().eq('id', b.dataset.id);
     if(error) alert(error.message); else load();
   });
@@ -164,11 +198,14 @@ $('loginBtn').onclick = async () => {
 };
 $('logoutBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 $('monthFilter').onchange = render;
+$('typeExpense').onclick = () => setType('expense');
+$('typeIncome').onclick = () => setType('income');
 $('addBtn').onclick = async () => {
-  const amount = parseFloat($('amount').value.replace(',','.'));
+  const amount = parseFloat($('amount').value.replace(/\s/g,'').replace(',','.'));
   if(!amount || amount <= 0){ showMsg($('addMsg'),'Podaj poprawną kwotę.'); return; }
+  if(!$('date').value){ showMsg($('addMsg'),'Wybierz datę.'); return; }
   const { error } = await sb.from('expenses').insert({
-    amount, spent_on: $('date').value, category: $('category').value,
+    amount, type: entryType, spent_on: $('date').value, category: $('category').value,
     note: $('note').value.trim() || null, paid_by: me.email, user_id: me.id
   });
   if(error){ showMsg($('addMsg'), 'Błąd: ' + error.message); return; }
