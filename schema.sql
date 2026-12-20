@@ -30,3 +30,7 @@ create policy "dostep dwojga" on public.expenses
   to authenticated
   using (auth.jwt() ->> 'email' in ('twoj@email.pl', 'zona@email.pl'))
   with check (auth.jwt() ->> 'email' in ('twoj@email.pl', 'zona@email.pl'));
+
+-- Uprawnienia tabeli dla zalogowanych (RLS powyżej nadal ogranicza
+-- dostęp tylko do dwóch wskazanych adresów e-mail).
+grant select, insert, update, delete on public.expenses to authenticated;
