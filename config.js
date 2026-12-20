@@ -1,4 +1,4 @@
-// Uzupełnij po założeniu projektu Supabase (Settings -> API).
-// Klucz anon jest publiczny z założenia; bezpieczeństwo zapewniają reguły RLS z pliku schema.sql.
-window.SUPABASE_URL = "https://TWOJ-PROJEKT.supabase.co";
-window.SUPABASE_ANON_KEY = "TWOJ-KLUCZ-ANON";
+// Konfiguracja Supabase. Klucz publishable jest publiczny z zalozenia;
+// bezpieczenstwo zapewnaja reguly RLS z pliku schema.sql.
+window.SUPABASE_URL = "https://durtkcevxlvptkpfmjsw.supabase.co";
+window.SUPABASE_ANON_KEY = "sb_publishable_LlwmsluQIMxWG5vvl-M7tg_lKMaPs6V";
