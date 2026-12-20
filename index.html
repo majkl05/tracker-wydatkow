@@ -201,14 +201,22 @@ $('monthFilter').onchange = render;
 $('typeExpense').onclick = () => setType('expense');
 $('typeIncome').onclick = () => setType('income');
 $('addBtn').onclick = async () => {
-  const amount = parseFloat($('amount').value.replace(/\s/g,'').replace(',','.'));
+  // Kwoty po polsku: spacje i kropki to separatory tysięcy, przecinek dziesiętny.
+  const rawAmount = $('amount').value.replace(/\s/g,'');
+  const amount = parseFloat(rawAmount.includes(',') ? rawAmount.replace(/\./g,'').replace(',','.') : rawAmount);
   if(!amount || amount <= 0){ showMsg($('addMsg'),'Podaj poprawną kwotę.'); return; }
   if(!$('date').value){ showMsg($('addMsg'),'Wybierz datę.'); return; }
   const { error } = await sb.from('expenses').insert({
     amount, type: entryType, spent_on: $('date').value, category: $('category').value,
     note: $('note').value.trim() || null, paid_by: me.email, user_id: me.id
   });
-  if(error){ showMsg($('addMsg'), 'Błąd: ' + error.message); return; }
+  if(error){
+    const missingType = /type|schema cache/i.test(error.message);
+    showMsg($('addMsg'), missingType
+      ? 'Baza nie ma jeszcze kolumny wpływów. W Supabase → SQL Editor uruchom migracja-wplywy.sql z repo, potem dodaj wpis jeszcze raz.'
+      : 'Błąd: ' + error.message);
+    return;
+  }
   $('amount').value=''; $('note').value=''; $('addMsg').style.display='none';
   await load();
 };
