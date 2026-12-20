@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker wydatków</title>
+<style>
+:root{--bg:#0b0f17;--card:#151c2c;--text:#e8edf7;--muted:#93a1b8;--accent:#047857;--accent2:#10b981;--border:#26314a;--danger:#e11d48}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:8px 0 4px}.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#0e1422;color:var(--text);font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:13px 18px;font-size:16px;font-weight:600;cursor:pointer;width:100%;margin-top:16px}
+button:hover{background:var(--accent2)}button.ghost{background:transparent;border:1px solid var(--border);color:var(--muted);width:auto;padding:8px 14px;font-size:14px;margin:0}
+button.del{background:transparent;color:var(--danger);width:auto;padding:4px 8px;margin:0;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.total{font-size:34px;font-weight:700}.muted{color:var(--muted);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:10px 6px;border-bottom:1px solid var(--border);text-align:left}
+td.amt,th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;background:#0e1422;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent2)}
+.cat{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.cat .v{text-align:right;font-variant-numeric:tabular-nums}
+.msg{padding:12px;border-radius:10px;background:#0e1422;border:1px solid var(--border);margin-top:12px;font-size:14px;display:none}
+.hidden{display:none}
+@media(max-width:560px){.row{grid-template-columns:1fr}.cat{grid-template-columns:100px 1fr 80px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tracker wydatków</h1>
+  <p class="sub">Wspólne wydatki domowe — Ty i żona, na bieżąco.</p>
+
+  <section id="loginCard" class="card hidden">
+    <h2 style="margin-top:0">Logowanie</h2>
+    <p class="muted">Podaj swój e-mail, wyślemy link logowania. Dostęp mają tylko zaproszone adresy.</p>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="email" placeholder="twoj@email.pl">
+    <button id="loginBtn">Wyślij link logowania</button>
+    <div id="loginMsg" class="msg"></div>
+  </section>
+
+  <section id="appCard" class="hidden">
+    <div class="card">
+      <div class="top">
+        <div>
+          <div class="muted" id="monthLabel">Ten miesiąc</div>
+          <div class="total" id="monthTotal">0,00 zł</div>
+          <div class="muted" id="whoLabel"></div>
+        </div>
+        <button class="ghost" id="logoutBtn">Wyloguj</button>
+      </div>
+      <div id="cats" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Dodaj wydatek</h2>
+      <div class="row">
+        <div><label for="amount">Kwota (zł)</label><input id="amount" inputmode="decimal" placeholder="np. 84,50"></div>
+        <div><label for="date">Data</label><input id="date" type="date"></div>
+      </div>
+      <div class="row">
+        <div><label for="category">Kategoria</label>
+          <select id="category">
+            <option>Spożywcze</option><option>Dom i rachunki</option><option>Transport i paliwo</option>
+            <option>Dziecko</option><option>Pies</option><option>Zdrowie</option><option>Rozrywka</option>
+            <option>Ubrania</option><option>Zakupy online</option><option>Inne</option>
+          </select></div>
+        <div><label for="note">Opis (opcjonalnie)</label><input id="note" placeholder="np. Biedronka"></div>
+      </div>
+      <button id="addBtn">Dodaj</button>
+      <div id="addMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="top"><h2 style="margin:0">Ostatnie wydatki</h2>
+      <select id="monthFilter" style="width:auto"></select></div>
+      <table><thead><tr><th>Data</th><th>Kategoria / opis</th><th>Kto</th><th class="amt">Kwota</th><th></th></tr></thead>
+      <tbody id="list"></tbody></table>
+      <p class="muted" id="emptyMsg">Brak wydatków w tym miesiącu.</p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const sb = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const fmt = v => Number(v).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
+const pad = n => String(n).padStart(2,'0');
+// Daty lokalne (nie UTC): toISOString() w strefie Europe/Warsaw cofałoby
+// 1. dzień miesiąca do miesiąca poprzedniego.
+const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const localMonth = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+let me = null, expenses = [];
+
+function showMsg(el, text){ el.textContent = text; el.style.display = 'block'; }
+
+async function init(){
+  const { data } = await sb.auth.getSession();
+  me = data.session?.user ?? null;
+  $('loginCard').classList.toggle('hidden', !!me);
+  $('appCard').classList.toggle('hidden', !me);
+  if(me){
+    $('whoLabel').textContent = 'Zalogowano: ' + me.email;
+    $('date').value = localDate();
+    buildMonthFilter();
+    await load();
+  }
+}
+
+function buildMonthFilter(){
+  const sel = $('monthFilter'); sel.innerHTML = '';
+  const now = new Date();
+  for(let i=0;i<12;i++){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const val = localMonth(d);
+    const label = d.toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+    sel.add(new Option(label, val));
+  }
+}
+
+async function load(){
+  const { data, error } = await sb.from('expenses').select('*').order('spent_on',{ascending:false}).order('created_at',{ascending:false});
+  if(error){ showMsg($('addMsg'), 'Błąd wczytywania: ' + error.message); return; }
+  expenses = data; render();
+}
+
+function render(){
+  const month = $('monthFilter').value || localMonth();
+  const rows = expenses.filter(e => e.spent_on.startsWith(month));
+  const total = rows.reduce((s,e)=>s+Number(e.amount),0);
+  $('monthTotal').textContent = fmt(total);
+  $('monthLabel').textContent = new Date(month+'-02').toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+
+  const byCat = {};
+  rows.forEach(e => byCat[e.category] = (byCat[e.category]||0) + Number(e.amount));
+  const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  $('cats').innerHTML = cats.map(([c,v]) =>
+    `<div class="cat"><span>${c}</span><div class="bar"><i style="width:${total?Math.round(v/total*100):0}%"></i></div><span class="v">${fmt(v)}</span></div>`).join('');
+
+  $('emptyMsg').style.display = rows.length ? 'none' : 'block';
+  $('list').innerHTML = rows.map(e => `<tr>
+    <td>${e.spent_on.split('-').reverse().join('.')}</td>
+    <td>${e.category}${e.note ? ' · ' + e.note.replace(/</g,'&lt;') : ''}</td>
+    <td>${(e.paid_by||'').replace(/</g,'&lt;')}</td>
+    <td class="amt">${fmt(e.amount)}</td>
+    <td><button class="del" data-id="${e.id}" title="Usuń">✕</button></td></tr>`).join('');
+  document.querySelectorAll('.del').forEach(b => b.onclick = async () => {
+    if(!confirm('Usunąć ten wydatek?')) return;
+    const { error } = await sb.from('expenses').delete().eq('id', b.dataset.id);
+    if(error) alert(error.message); else load();
+  });
+}
+
+$('loginBtn').onclick = async () => {
+  const email = $('email').value.trim();
+  if(!email) return;
+  const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.href } });
+  showMsg($('loginMsg'), error ? ('Błąd: ' + error.message) : 'Link logowania wysłany na ' + email + '. Sprawdź skrzynkę i kliknij link.');
+};
+$('logoutBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('monthFilter').onchange = render;
+$('addBtn').onclick = async () => {
+  const amount = parseFloat($('amount').value.replace(',','.'));
+  if(!amount || amount <= 0){ showMsg($('addMsg'),'Podaj poprawną kwotę.'); return; }
+  const { error } = await sb.from('expenses').insert({
+    amount, spent_on: $('date').value, category: $('category').value,
+    note: $('note').value.trim() || null, paid_by: me.email, user_id: me.id
+  });
+  if(error){ showMsg($('addMsg'), 'Błąd: ' + error.message); return; }
+  $('amount').value=''; $('note').value=''; $('addMsg').style.display='none';
+  await load();
+};
+sb.auth.onAuthStateChange(() => init());
+init();
+</script>
+</body>
+</html>
